@@ -1,54 +1,175 @@
-// Temporary Storage for Todo Items
 let todos = [];
 
-// Function to Add Todo Item
-function addTodo() {
-    const todoInput = document.getElementById('todo-input');
-    const todoDate = document.getElementById('todo-date');
+document.addEventListener("DOMContentLoaded", function () {
+    const today = new Date().toISOString().split("T")[0];
 
-    if (todoInput.value === '' || todoDate.value === '') {
-        alert('Please fill in both the todo item and the date.');
-    } else {
-        const newTodo = {
-            task: todoInput.value,
-            date: todoDate.value
-        };
+    // batasi input tanggal todo
+    document.getElementById("todo-date").min = today;
 
-        // Add the new todo to the todos array
-        todos.push(newTodo);
+    // batasi filter tanggal (opsional tapi konsisten)
+    document.getElementById("filter-date").min = today;
 
-        renderTodos();
-
-        // Clear input fields
-        todoInput.value = '';
-        todoDate.value = '';
+    const savedTodos = localStorage.getItem("todos");
+    if (savedTodos) {
+        todos = JSON.parse(savedTodos);
     }
+
+    renderTodos(todos);
+});
+
+function addTodo() {
+    const taskInput = document.getElementById("todo-input");
+    const dateInput = document.getElementById("todo-date");
+
+    if (taskInput.value.trim() === "" || dateInput.value === "") {
+        alert("Todo dan tanggal wajib diisi");
+        return;
+    }
+
+    todos.push({
+        id: Date.now(),
+        task: taskInput.value.trim(),
+        date: dateInput.value,
+        status: "pending"
+    });
+
+    saveTodos();
+    applyFilter();
+
+    taskInput.value = "";
+    dateInput.value = "";
 }
 
-/// Function to render todo items to the DOM
-function renderTodos() {
-    const todoList = document.getElementById('todo-list');
+function getTodoStatus(todo) {
+    if (todo.status === "completed") {
+        return "completed";
+    }
 
-    // Clear existing list
-    todoList.innerHTML = '';
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-    // Render each todo item
-    todos.forEach((todo, _) => {
-        todoList.innerHTML += `
-        <li>
-            <p class="text-2xl">${todo.task} <span class="text-sm text-gray-500">(${todo.date})</span></p>
-            <hr />
-        </li>`;
+    const todoDate = new Date(todo.date);
+    todoDate.setHours(0, 0, 0, 0);
+
+    if (todoDate < today) {
+        return "overdue";
+    }
+
+    return "pending";
+}
+
+function applyFilter() {
+    const statusFilter = document.getElementById("filter-status").value;
+    const dateFilter = document.getElementById("filter-date").value;
+
+    let filtered = todos;
+
+    if (statusFilter !== "all") {
+        filtered = filtered.filter(todo => getTodoStatus(todo) === statusFilter);
+    }
+
+    if (dateFilter !== "") {
+        filtered = filtered.filter(todo => todo.date === dateFilter);
+    }
+
+    renderTodos(filtered);
+}
+
+function resetFilter() {
+    document.getElementById("filter-status").value = "all";
+    document.getElementById("filter-date").value = "";
+
+    renderTodos(todos);
+}
+
+function renderTodos(data) {
+    const tbody = document.getElementById("todo-list");
+    tbody.innerHTML = "";
+
+    if (data.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4" class="text-center p-2 text-gray-500">
+                    Tidak ada todo
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    data.forEach(todo => {
+        const status = getTodoStatus(todo);
+
+        let statusText = "";
+        let statusClass = "";
+
+        if (status === "pending") {
+            statusText = "Pending";
+            statusClass = "bg-yellow-400";
+        } else if (status === "completed") {
+            statusText = "Completed";
+            statusClass = "bg-green-500";
+        } else {
+            statusText = "Overdue";
+            statusClass = "bg-red-500";
+        }
+
+        tbody.innerHTML += `
+            <tr>
+                <td class="border p-2">${todo.task}</td>
+                <td class="border p-2 text-center">${todo.date}</td>
+                <td class="border p-2 text-center">
+                    <span class="text-white px-2 py-1 rounded ${statusClass}">
+                        ${statusText}
+                    </span>
+                </td>
+                <td class="border p-2 text-center">
+                    <button
+                        onclick="toggleStatus(${todo.id})"
+                        class="bg-blue-500 text-white px-2 py-1 rounded text-sm"
+                    >
+                        ${todo.status === "completed" ? "Undo" : "Done"}
+                    </button>
+                    <button
+                        onclick="deleteTodo(${todo.id})"
+                        class="bg-gray-600 text-white px-2 py-1 rounded text-sm ml-1"
+                    >
+                        Hapus
+                    </button>
+                </td>
+            </tr>
+        `;
     });
 }
 
-// Function to Remove All Todo Items
-function removeAllTodo() {
-    todos = [];
-
-    // Re-Render the empty list
-    renderTodos();
+function toggleStatus(id) {
+    const todo = todos.find(t => t.id === id);
+    if (todo) {
+        todo.status = todo.status === "completed" ? "pending" : "completed";
+        saveTodos();
+        applyFilter();
+    }
 }
 
-// Function to Filter Todo Items
-function filterTodo() { }
+function deleteTodo(id) {
+    todos = todos.filter(todo => todo.id !== id);
+    saveTodos();
+    applyFilter();
+}
+
+function removeAllTodo() {
+    if (todos.length === 0) {
+        alert("Todo masih kosong");
+        return;
+    }
+
+    if (confirm("Hapus semua todo?")) {
+        todos = [];
+        saveTodos();
+        applyFilter();
+    }
+}
+
+function saveTodos() {
+    localStorage.setItem("todos", JSON.stringify(todos));
+}
