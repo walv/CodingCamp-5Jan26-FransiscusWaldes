@@ -103,16 +103,16 @@ function renderTodos(data) {
         let statusText = "";
         let statusClass = "";
 
-        if (status === "pending") {
-            statusText = "Pending";
-            statusClass = "bg-yellow-400";
-        } else if (status === "completed") {
-            statusText = "Completed";
-            statusClass = "bg-green-500";
-        } else {
-            statusText = "Overdue";
-            statusClass = "bg-red-500";
-        }
+ if (status === "pending") {
+    statusText = "Pending";
+    statusClass = "bg-amber-600 text-gray-100";
+} else if (status === "completed") {
+    statusText = "Completed";
+    statusClass = "bg-emerald-700 text-gray-100";
+} else {
+    statusText = "Overdue";
+    statusClass = "bg-rose-700 text-gray-100";
+}
 
         tbody.innerHTML += `
             <tr>
@@ -144,11 +144,26 @@ function renderTodos(data) {
 
 function toggleStatus(id) {
     const todo = todos.find(t => t.id === id);
-    if (todo) {
-        todo.status = todo.status === "completed" ? "pending" : "completed";
-        saveTodos();
-        applyFilter();
+    if (!todo) return;
+
+    const status = getTodoStatus(todo);
+
+    // jika sudah completed, tidak bisa diubah lagi
+    if (status === "completed") {
+        alert("Todo sudah diselesaikan sebelumnya. Mohon buat baru.");
+        return;
     }
+
+    // jika overdue, tidak bisa di-done
+    if (status === "overdue") {
+        alert("Todo sudah melewati tanggal dan tidak bisa diselesaikan . mohon hapus atau buat baru.");
+        return;
+    }
+
+    todo.status = "completed";
+    saveTodos();
+    applyFilter();
+    showSuccessText();
 }
 
 function deleteTodo(id) {
@@ -172,4 +187,15 @@ function removeAllTodo() {
 
 function saveTodos() {
     localStorage.setItem("todos", JSON.stringify(todos));
+}
+function showSuccessText() {
+    const text = document.createElement("div");
+    text.className = "success-text";
+    text.textContent = "Kerja bagus !✔️";
+
+    document.body.appendChild(text);
+
+    setTimeout(() => {
+        text.remove();
+    }, 700);
 }
